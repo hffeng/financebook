@@ -48,13 +48,15 @@ Page({
   },
 
   onShow() {
-    this.setData({ hideAmount: storage.getHideAmount(), swipeKey: '', swipeOffset: 0 });
+    this.setData({ swipeKey: '', swipeOffset: 0 });
     this.loadData();
   },
 
   loadData() {
     const { scope, memberId } = this.data;
-    const hide = this.data.hideAmount;
+    // 个人资产页按成员维度隐藏；家庭（非流动资产）页按总资产维度隐藏
+    const hide = scope === 'personal' ? storage.getMemberHideAmount(memberId) : storage.getHideAmount();
+    this.setData({ hideAmount: hide });
     const money = (v) => hide ? '****' : formatAmount(v);
     let items;
     let title;
@@ -185,8 +187,8 @@ Page({
       });
     }
     const values = storage.memberBalanceTrend(memberId, dates);
-    // 该成员的个人财务目标（若有）作为红线目标金额
-    const goal = storage.getGoals().find(g => g.type === 'personal' && g.memberId === memberId);
+    // 该成员未完成的个人财务目标（若有）作为红线目标金额（已归档/已完成的目标不计入）
+    const goal = storage.getGoals().find(g => g.type === 'personal' && g.memberId === memberId && !g.archived);
     const trendTarget = goal ? (goal.targetAmount || 0) : 0;
     this.setData({ trendLabels: labels, trendValues: values, trendTarget });
   },

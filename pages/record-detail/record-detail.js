@@ -4,8 +4,7 @@ const { formatAmount } = require('../../utils/formatUtil');
 
 Page({
   data: {
-    record: null,
-    hideAmount: false
+    record: null
   },
 
   onLoad(options) {
@@ -14,21 +13,21 @@ Page({
   },
 
   onShow() {
-    this.setData({ hideAmount: storage.getHideAmount() });
     this.loadDetail();
   },
 
   loadDetail() {
     const id = this.recordId;
     if (!id) return;
-    const hide = this.data.hideAmount;
-    const money = (v) => hide ? '****' : formatAmount(v);
 
     if (this.recordType === 'asset') {
       const rec = storage.getAssetRecords().find(r => r.id === id);
       if (!rec) return;
       const member = storage.getMembers().find(m => m.id === rec.memberId);
       const scopeName = rec.scope === 'family' ? '非流动资产' : '流动资产';
+      // 非流动资产（家庭维度）用总资产开关；流动资产（成员维度）用成员开关
+      const hide = rec.scope === 'family' ? storage.getHideAmount() : storage.getMemberHideAmount(rec.memberId);
+      const money = (v) => hide ? '****' : formatAmount(v);
       this.setData({
         record: {
           icon: rec.icon || '📦',
@@ -50,6 +49,9 @@ Page({
       const cat = storage.getCategories().find(c => c.id === rec.categoryId);
       const member = storage.getMembers().find(m => m.id === rec.memberId);
       const typeName = rec.type === 'income' ? '收入' : (rec.type === 'expense' ? '支出' : '记录');
+      // 成员维度金额隐藏
+      const hide = storage.getMemberHideAmount(rec.memberId);
+      const money = (v) => hide ? '****' : formatAmount(v);
       this.setData({
         record: {
           icon: cat ? cat.icon : '❓',

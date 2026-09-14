@@ -24,12 +24,14 @@ Page({
       const items = storage.getPersonalAssets(m.id);
       // 与资产tab/资产详情一致：个人资产 = 资产构成之和 + 收入 - 支出
       const total = storage.memberBalance(m.id);
+      // 成员维度金额隐藏
+      const memberMoney = storage.getMemberHideAmount(m.id) ? (() => '****') : formatAmount;
       return {
         memberId: m.id,
         name: m.name,
         avatar: m.avatar,
         avatarIcon: m.avatarIcon || '',
-        totalText: money(total),
+        totalText: memberMoney(total),
         itemCount: items.filter(i => i.amount > 0).length
       };
     });

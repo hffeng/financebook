@@ -29,7 +29,7 @@ Page({
     if (!members.find(m => m.id === selectedMemberId)) {
       selectedMemberId = members.length > 0 ? members[0].id : '';
     }
-    this.setData({ members, selectedMemberId, hideAmount: storage.getHideAmount() });
+    this.setData({ members, selectedMemberId });
     this.loadMemberData();
   },
 
@@ -39,7 +39,8 @@ Page({
       this.setData({ selectedMember: null, anchors: [] });
       return;
     }
-    const hide = this.data.hideAmount;
+    // 成员维度金额隐藏
+    const hide = storage.getMemberHideAmount(memberId);
     const money = (v) => hide ? '****' : formatAmount(v);
     const member = storage.getMembers().find(m => m.id === memberId);
     const timeline = storage.memberAssetTimeline(memberId, []);
@@ -48,6 +49,7 @@ Page({
 
     this.setData({
       selectedMember: member,
+      hideAmount: hide,
       initialText: money(timeline.initial),
       currentText: money(timeline.current),
       change: timeline.change,

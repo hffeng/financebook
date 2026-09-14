@@ -1313,7 +1313,7 @@ function yearRecordSum(records) {
 }
 
 // ============ 设置 ============
-// 金额隐藏开关（全局生效）
+// 金额隐藏开关（总资产/家庭维度，全局生效）
 function getHideAmount() {
   const settings = read(KEYS.SETTINGS, {});
   return !!settings.hideAmount;
@@ -1322,6 +1322,24 @@ function getHideAmount() {
 function setHideAmount(hide) {
   const settings = read(KEYS.SETTINGS, {});
   settings.hideAmount = !!hide;
+  write(KEYS.SETTINGS, settings);
+}
+
+// 成员维度金额隐藏：每个成员单独控制是否隐藏其金额
+// hideMembers: { memberId: true/false }
+function getMemberHideAmount(memberId) {
+  if (!memberId) return false;
+  const settings = read(KEYS.SETTINGS, {});
+  const hideMembers = settings.hideMembers || {};
+  return !!hideMembers[memberId];
+}
+
+function setMemberHideAmount(memberId, hide) {
+  if (!memberId) return;
+  const settings = read(KEYS.SETTINGS, {});
+  const hideMembers = settings.hideMembers || {};
+  hideMembers[memberId] = !!hide;
+  settings.hideMembers = hideMembers;
   write(KEYS.SETTINGS, settings);
 }
 
@@ -1477,6 +1495,8 @@ module.exports = {
   yearRecordSum,
   getHideAmount,
   setHideAmount,
+  getMemberHideAmount,
+  setMemberHideAmount,
   getMortgageRate,
   setMortgageRate,
   getMortgageGjjRate,

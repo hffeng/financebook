@@ -171,9 +171,16 @@
   <view class="section-title">隐私设置</view>
   <view class="card setting-row">
     <view class="setting-info">
-      <view class="setting-name">金额隐藏</view>
-      <view class="setting-tip">开启后所有金额将以 **** 显示</view>
+      <view class="setting-name">总资产金额隐藏</view>
+      <view class="setting-tip">开启后总资产、家庭资产等金额将以 **** 显示</view>
     </view>
     <switch checked="{{hideAmount}}" bindchange="onHideAmountChange" color="#07C160" />
+  </view>
+  <view class="card setting-row" wx:for="{{members}}" wx:key="id">
+    <view class="setting-info">
+      <view class="setting-name">{{item.name}} 金额隐藏</view>
+      <view class="setting-tip">开启后该成员的个人资产金额将以 **** 显示</view>
+    </view>
+    <switch checked="{{item.hideAmount}}" bindchange="onMemberHideChange" data-id="{{item.id}}" color="#07C160" />
   </view>
 </view>

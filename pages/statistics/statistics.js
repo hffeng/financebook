@@ -56,10 +56,12 @@ Page({
     });
 
     const memberStats = storage.memberStats(start, end).map(m => {
+      // 成员维度金额隐藏
+      const memberMoney = storage.getMemberHideAmount(m.id) ? (() => '****') : formatAmount;
       return Object.assign({}, m, {
-        incomeText: money(m.income),
-        expenseText: money(m.expense),
-        balanceText: money(m.balance)
+        incomeText: memberMoney(m.income),
+        expenseText: memberMoney(m.expense),
+        balanceText: memberMoney(m.balance)
       });
     });
 

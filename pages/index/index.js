@@ -52,7 +52,7 @@ Page({
     const yearGrowth = storage.yearRecordSum(records);
 
     // 最近记录（按日期倒序，按日分组：收入 + 支出 + 资产变动）
-    const dailyGroups = this.buildDailyGroups(records, members, categories, hide);
+    const dailyGroups = this.buildDailyGroups(records, members, categories);
 
     this.setData({
       totalBalance: money(balance),
@@ -70,12 +70,16 @@ Page({
   },
 
   // 按日分组：收入 + 支出 + 资产变动
-  buildDailyGroups(records, members, categories, hide) {
+  buildDailyGroups(records, members, categories) {
     const memberMap = {};
     members.forEach(m => { memberMap[m.id] = m; });
     const catMap = {};
     categories.forEach(c => { catMap[c.id] = c; });
-    const money = (v) => hide ? '****' : formatAmount(v);
+    // 成员维度金额隐藏：按记录所属成员判断是否隐藏
+    const moneyFor = (memberId) => {
+      const hide = storage.getMemberHideAmount(memberId);
+      return (v) => hide ? '****' : formatAmount(v);
+    };
 
     // 合并收入/支出记录与资产变动记录
     const all = [];
@@ -119,7 +123,7 @@ Page({
         groups.push(current);
       }
       current.items.push(Object.assign({}, item, {
-        amountText: money(item.amount),
+        amountText: moneyFor(item.memberId)(item.amount),
         swipeKey: item.recordType + '_' + item.id
       }));
     });

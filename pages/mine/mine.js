@@ -48,6 +48,13 @@ Page({
     this.setData({ hideAmount: hide });
   },
 
+  onMemberHideChange(e) {
+    const memberId = e.currentTarget.dataset.id;
+    const hide = e.detail.value;
+    storage.setMemberHideAmount(memberId, hide);
+    this.loadMembers();
+  },
+
   // ============ 财务目标 ============
   loadGoals() {
     const members = storage.getMembers();
@@ -62,12 +69,16 @@ Page({
       if (g.type === 'family') {
         calcText = '流动资产 + 收入 - 支出';
       }
+      // 个人目标按成员维度隐藏；家庭目标按总资产维度隐藏
+      const goalMoney = g.type === 'personal'
+        ? (storage.getMemberHideAmount(g.memberId) ? (() => '****') : formatAmount)
+        : money;
       return Object.assign({}, g, {
         currentAmount,
         typeText: g.type === 'personal' ? '个人目标' : '家庭目标',
         memberName: member ? member.name : '',
-        targetText: money(g.targetAmount),
-        currentText: money(currentAmount),
+        targetText: goalMoney(g.targetAmount),
+        currentText: goalMoney(currentAmount),
         calcText,
         percent: Math.round(percent)
       });
@@ -102,6 +113,8 @@ Page({
     if (!goal) return;
     const money = (v) => this.data.hideAmount ? '****' : formatAmount(v);
     const memberBalance = goal.memberId ? storage.memberBalanceAt(goal.memberId, dateUtil.today()) : 0;
+    // 个人目标当前已存按成员维度隐藏
+    const memberMoney = goal.memberId && storage.getMemberHideAmount(goal.memberId) ? (() => '****') : formatAmount;
     this.setData({
       showGoalModal: true,
       editingGoalId: id,
@@ -114,7 +127,7 @@ Page({
         color: goal.color || '#07C160'
       },
       goalFamilyBalanceText: money(storage.familyGoalCurrentAmount()),
-      goalMemberBalanceText: money(memberBalance)
+      goalMemberBalanceText: memberMoney(memberBalance)
     });
   },
 
@@ -125,10 +138,11 @@ Page({
 
   onGoalMemberChange(e) {
     const memberId = e.currentTarget.dataset.id;
-    const money = (v) => this.data.hideAmount ? '****' : formatAmount(v);
+    // 成员维度金额隐藏
+    const memberMoney = storage.getMemberHideAmount(memberId) ? (() => '****') : formatAmount;
     this.setData({
       'goalForm.memberId': memberId,
-      goalMemberBalanceText: money(storage.memberBalanceAt(memberId, dateUtil.today()))
+      goalMemberBalanceText: memberMoney(storage.memberBalanceAt(memberId, dateUtil.today()))
     });
   },
 
@@ -230,11 +244,14 @@ Page({
 
   // ============ 成员管理 ============
   loadMembers() {
-    const hide = this.data.hideAmount;
-    const money = (v) => hide ? '****' : formatAmount(v);
     const members = storage.getMembers().map(m => {
       const balance = storage.memberBalance(m.id);
-      return Object.assign({}, m, { balanceText: money(balance) });
+      // 成员维度金额隐藏：该成员余额是否隐藏
+      const memberHide = storage.getMemberHideAmount(m.id);
+      return Object.assign({}, m, {
+        balanceText: memberHide ? '****' : formatAmount(balance),
+        hideAmount: memberHide
+      });
     });
     this.setData({ members });
   },
