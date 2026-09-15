@@ -169,18 +169,28 @@
 
   <!-- 金额隐藏开关 -->
   <view class="section-title">隐私设置</view>
-  <view class="card setting-row">
-    <view class="setting-info">
-      <view class="setting-name">总资产金额隐藏</view>
-      <view class="setting-tip">开启后总资产、家庭资产等金额将以 **** 显示</view>
+  <view class="cat-group">
+    <view class="group-head" bindtap="onTogglePrivacy">
+      <view class="group-icon done">🔒</view>
+      <view class="group-name">金额隐藏</view>
+      <view class="group-count">{{privacyCollapsed ? '' : (members.length + 1) + ' 项'}}</view>
+      <view class="group-arrow {{privacyCollapsed ? '' : 'open'}}">›</view>
     </view>
-    <switch checked="{{hideAmount}}" bindchange="onHideAmountChange" color="#07C160" />
-  </view>
-  <view class="card setting-row" wx:for="{{members}}" wx:key="id">
-    <view class="setting-info">
-      <view class="setting-name">{{item.name}} 金额隐藏</view>
-      <view class="setting-tip">开启后该成员的个人资产金额将以 **** 显示</view>
+    <view class="group-body" wx:if="{{!privacyCollapsed}}">
+      <view class="setting-row">
+        <view class="setting-info">
+          <view class="setting-name">总资产金额隐藏</view>
+          <view class="setting-tip">开启后总资产、家庭资产等金额将以 **** 显示</view>
+        </view>
+        <switch checked="{{hideAmount}}" bindchange="onHideAmountChange" color="#07C160" />
+      </view>
+      <view class="setting-row" wx:for="{{members}}" wx:key="id">
+        <view class="setting-info">
+          <view class="setting-name">{{item.name}} 金额隐藏</view>
+          <view class="setting-tip">开启后该成员的个人资产金额将以 **** 显示</view>
+        </view>
+        <switch checked="{{item.hideAmount}}" bindchange="onMemberHideChange" data-id="{{item.id}}" color="#07C160" />
+      </view>
     </view>
-    <switch checked="{{item.hideAmount}}" bindchange="onMemberHideChange" data-id="{{item.id}}" color="#07C160" />
   </view>
 </view>

@@ -28,7 +28,9 @@ Page({
     itemHeight: 0,
     sorting: false,
     // 金额隐藏开关
-    hideAmount: false
+    hideAmount: false,
+    // 隐私设置折叠状态（默认展开）
+    privacyCollapsed: false
   },
 
   onLoad() {},
@@ -53,6 +55,10 @@ Page({
     const hide = e.detail.value;
     storage.setMemberHideAmount(memberId, hide);
     this.loadMembers();
+  },
+
+  onTogglePrivacy() {
+    this.setData({ privacyCollapsed: !this.data.privacyCollapsed });
   },
 
   // ============ 财务目标 ============
