@@ -14,7 +14,10 @@ const KEYS = {
   GOALS: 'fb_goals',
   SETTINGS: 'fb_settings',
   // 数据迁移标志位（独立本地 key，不参与云同步，避免被云端 settings 覆盖导致重复迁移）
-  MIGRATION_FLAGS: 'fb_migration_flags'
+  MIGRATION_FLAGS: 'fb_migration_flags',
+  // 各数据 key 的最后修改时间戳（独立本地 key，不参与云同步）
+  // 用于冲突解决：云端只读/回收时，避免云端旧数据覆盖本地新数据
+  SYNC_TS: 'fb_sync_ts'
 };
 
 // ============ 云数据库配置 ============
@@ -39,14 +42,38 @@ function getDb() {
   return wx.cloud.database();
 }
 
+// 读取本地某 key 的最后修改时间戳（无则返回 0）
+function getLocalTs(key) {
+  const tsMap = readLocal(KEYS.SYNC_TS, {});
+  return tsMap[key] || 0;
+}
+
+// 记录本地某 key 的最后修改时间戳
+function setLocalTs(key, ts) {
+  const tsMap = readLocal(KEYS.SYNC_TS, {});
+  tsMap[key] = ts;
+  writeLocal(KEYS.SYNC_TS, tsMap);
+}
+
 // 从云数据库拉取某个文档到本地缓存
+// 冲突解决：仅当云端数据比本地更新（updatedAt 更大）时才覆盖本地，
+// 避免云端只读/回收时云端旧数据覆盖本地新数据导致操作被还原
+// 特例：本地无该数据（首次安装 / 本地被清空）时无条件拉取云端数据
 function pullFromCloud(key) {
   const docId = CLOUD_DOC_MAP[key];
   if (!docId) return Promise.resolve();
   return getDb().collection(CLOUD_COLLECTION).doc(docId).get()
     .then(res => {
       if (res.data && res.data.data !== undefined) {
-        writeLocal(key, res.data.data);
+        const cloudTs = res.data.updatedAt || 0;
+        const localTs = getLocalTs(key);
+        const hasLocal = readLocal(key, undefined) !== undefined;
+        // 本地无数据（首次安装/被清空）或云端比本地新才覆盖；
+        // 否则保留本地（本地可能已修改但推送失败）
+        if (!hasLocal || cloudTs > localTs) {
+          writeLocal(key, res.data.data);
+          setLocalTs(key, cloudTs);
+        }
       }
     })
     .catch(() => {
@@ -68,6 +95,7 @@ function pushToCloud(key) {
   const docId = CLOUD_DOC_MAP[key];
   if (!docId) return Promise.resolve();
   const value = read(key, null);
+  const updatedAt = getLocalTs(key) || Date.now();
   // 本地为空时，先检查云端是否已有数据，避免空数据覆盖云端
   if (isEmptyData(value)) {
     return getDb().collection(CLOUD_COLLECTION).doc(docId).get()
@@ -78,7 +106,7 @@ function pushToCloud(key) {
         }
         // 云端也为空，正常推送
         return getDb().collection(CLOUD_COLLECTION).doc(docId).set({
-          data: { data: value }
+          data: { data: value, updatedAt }
         });
       })
       .catch(() => {
@@ -86,7 +114,7 @@ function pushToCloud(key) {
       });
   }
   return getDb().collection(CLOUD_COLLECTION).doc(docId).set({
-    data: { data: value }
+    data: { data: value, updatedAt }
   }).catch(err => {
     console.error('云同步失败', key, err);
   });
@@ -172,6 +200,8 @@ function read(key, fallback) {
 function write(key, value) {
   // 加密后写入本地缓存
   writeLocal(key, crypto.encrypt(value));
+  // 记录本地最后修改时间戳（用于云端冲突解决）
+  setLocalTs(key, Date.now());
   // 异步推送到云数据库（不阻塞页面）；断网时仅写本地，联网后自动补推
   if (cloudReady && wx.cloud && networkAvailable) {
     pushToCloud(key);
