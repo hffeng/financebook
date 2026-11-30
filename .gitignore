@@ -4,6 +4,9 @@ project.private.config.json
 # IDE 项目数据目录
 .codebuddy/
 
+# 本地工作记忆（不提交）
+.workbuddy/
+
 # 依赖与构建产物
 node_modules/
 miniprogram_npm/

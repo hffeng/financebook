@@ -499,6 +499,9 @@ function deleteMember(id) {
   // 同时删除该成员的个人资产构成
   const assets = getAssets().filter(a => !(a.scope === 'personal' && a.memberId === id));
   saveAssets(assets);
+  // 同时删除该成员的资产变动记录（避免残留在最近记录与新增统计中）
+  const assetRecords = getAssetRecords().filter(r => r.memberId !== id);
+  saveAssetRecords(assetRecords);
 }
 
 // 所有成员每月公积金缴纳额之和（单位：元）
@@ -557,14 +560,27 @@ function autoCreditHousingFund() {
 
   const settings = read(KEYS.SETTINGS, {});
   const lastDone = settings.housingFundCreditMonth || '';
+  // 首次设置且未到15日：不应补记上个月（用户本月才设置，上个月无公积金），
+  // 直接标记已处理到上个月，等15日后正常入账当前月
+  if (!lastDone && day < 15) {
+    settings.housingFundCreditMonth = lastCreditMonthForRange;
+    write(KEYS.SETTINGS, settings);
+    return 0;
+  }
   // 需要补记的月份：从上次入账月份的下一个月到 lastCreditMonthForRange
   const months = monthsBetween(lastDone, lastCreditMonthForRange);
   if (months.length === 0) return 0;
 
   const total = getMemberHousingFundTotal();
-  if (total <= 0) return 0;
+  // 无论本月是否要入账，都把标记推进到截止月，
+  // 避免缴纳额被清空为 0 的月份被"卡住"，恢复后又被错误补记
+  settings.housingFundCreditMonth = lastCreditMonthForRange;
+  if (total <= 0) {
+    write(KEYS.SETTINGS, settings);
+    return 0;
+  }
 
-  // 累加 total * 补记月数 到家庭公积金资产
+  // 累加 total * 补记月数 到家庭公积金资产（每月增加一次，符合常识）
   const assets = getAssets();
   const idx = assets.findIndex(a => a.scope === 'family' && a.category === 'housingFund');
   const cat = getAssetCategories('family').find(c => c.key === 'housingFund');
@@ -585,9 +601,6 @@ function autoCreditHousingFund() {
     });
   }
   saveAssets(assets);
-
-  // 标记已入账到 lastCreditMonthForRange
-  settings.housingFundCreditMonth = lastCreditMonthForRange;
   write(KEYS.SETTINGS, settings);
 
   return creditTotal;
@@ -605,6 +618,13 @@ function autoCreditPropertyIncome() {
 
   const settings = read(KEYS.SETTINGS, {});
   const lastDone = settings.propertyIncomeCreditMonth || '';
+  // 首次设置且未到15日：不应补记上个月（用户本月才设置，上个月无财产收支），
+  // 直接标记已处理到上个月，等15日后正常入账当前月
+  if (!lastDone && day < 15) {
+    settings.propertyIncomeCreditMonth = lastCreditMonthForRange;
+    write(KEYS.SETTINGS, settings);
+    return 0;
+  }
   // 需要补记的月份：从上次入账月份的下一个月到 lastCreditMonthForRange
   const months = monthsBetween(lastDone, lastCreditMonthForRange);
   if (months.length === 0) return 0;
@@ -1096,27 +1116,6 @@ function memberAssetTimeline(memberId, dates) {
 }
 
 // ============ 统计聚合 ============
-// 计算某成员资产（资产构成之和 - 个人支出 + 个人收入）
-function memberBalance(memberId) {
-  const assetTotal = personalAssetTotal(memberId);
-  const records = getRecords().filter(r => r.memberId === memberId);
-  let balance = 0;
-  records.forEach(r => {
-    balance += r.type === 'income' ? r.amount : -r.amount;
-  });
-  return assetTotal + balance;
-}
-
-// 家庭总资产
-function familyBalance() {
-  const records = getRecords();
-  let balance = 0;
-  records.forEach(r => {
-    balance += r.type === 'income' ? r.amount : -r.amount;
-  });
-  return balance;
-}
-
 // 按分类统计（某类型，可选成员、日期范围）
 function categoryStats(type, memberId, startDate, endDate) {
   const records = getRecords().filter(r => {
@@ -1306,25 +1305,18 @@ function yearGrowth() {
 // 与总览TAB「最近记录」展示的明细一致：收入记录、支出记录、资产变动记录
 function recordSumInRange(records, startDate, endDate) {
   let sum = 0;
-  console.log('[recordSumInRange] 范围:', startDate, '~', endDate);
   records.forEach(r => {
     if (startDate && r.date < startDate) return;
     if (endDate && r.date > endDate) return;
-    const sign = r.type === 'income' ? '+' : '-';
-    console.log('[recordSumInRange] 收支记录:', r.date, r.type, r.amount, '=>', sign + r.amount, '| 成员:', r.memberId, '| 分类:', r.categoryId);
     if (r.type === 'income') sum += r.amount;
     else if (r.type === 'expense' || r.type === 'liability') sum -= r.amount;
-    console.log('[recordSumInRange]   累计:', sum);
   });
   // 资产变动记录（流动资产 + 非流动资产）也计入
   getAssetRecords().forEach(r => {
     if (startDate && r.date < startDate) return;
     if (endDate && r.date > endDate) return;
-    console.log('[recordSumInRange] 资产变动:', r.date, r.categoryName || r.category, r.amount, '| 成员:', r.memberId, '| scope:', r.scope);
     sum += r.amount;
-    console.log('[recordSumInRange]   累计:', sum);
   });
-  console.log('[recordSumInRange] 合计:', sum);
   return sum;
 }
 

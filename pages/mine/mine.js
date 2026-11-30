@@ -344,14 +344,13 @@ Page({
 
   onSortEnd() {
     if (!this.data.sorting) return;
-    // 保存新顺序（仅保留原始成员字段）
-    const ordered = this.data.members.map(m => ({
-      id: m.id,
-      name: m.name,
-      avatar: m.avatar,
-      avatarIcon: m.avatarIcon || '',
-      createdAt: m.createdAt
-    }));
+    // 按新顺序重排原始成员数据（保留全部业务字段：公积金、财产收支等）
+    // 不能只挑部分字段重建，否则会丢失 housingFund / propertyIncome / propertyExpense 等设置
+    const idOrder = this.data.members.map(m => m.id);
+    const all = storage.getMembers();
+    const ordered = idOrder
+      .map(id => all.find(m => m.id === id))
+      .filter(Boolean);
     storage.saveMembers(ordered);
     this.setData({ sorting: false, dragIndex: -1, dragOffset: 0 });
     wx.showToast({ title: '排序已保存', icon: 'success' });
